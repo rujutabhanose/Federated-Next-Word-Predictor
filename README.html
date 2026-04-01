@@ -1,0 +1,298 @@
+<!DOCTYPE html>
+        <html>
+        <head>
+            <meta charset="UTF-8">
+            <title>Federated Next-Word Predictor</title>
+            <style>
+/* From extension vscode.github */
+/*---------------------------------------------------------------------------------------------
+ *  Copyright (c) Microsoft Corporation. All rights reserved.
+ *  Licensed under the MIT License. See License.txt in the project root for license information.
+ *--------------------------------------------------------------------------------------------*/
+
+.vscode-dark img[src$=\#gh-light-mode-only],
+.vscode-light img[src$=\#gh-dark-mode-only],
+.vscode-high-contrast:not(.vscode-high-contrast-light) img[src$=\#gh-light-mode-only],
+.vscode-high-contrast-light img[src$=\#gh-dark-mode-only] {
+	display: none;
+}
+
+</style>
+            
+        <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/Microsoft/vscode/extensions/markdown-language-features/media/markdown.css">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/Microsoft/vscode/extensions/markdown-language-features/media/highlight.css">
+<style>
+            body {
+                font-family: -apple-system, BlinkMacSystemFont, 'Segoe WPC', 'Segoe UI', system-ui, 'Ubuntu', 'Droid Sans', sans-serif;
+                font-size: 14px;
+                line-height: 1.6;
+            }
+        </style>
+        <style>
+.task-list-item {
+    list-style-type: none;
+}
+
+.task-list-item-checkbox {
+    margin-left: -20px;
+    vertical-align: middle;
+    pointer-events: none;
+}
+</style>
+<style>
+:root {
+  --color-note: #0969da;
+  --color-tip: #1a7f37;
+  --color-warning: #9a6700;
+  --color-severe: #bc4c00;
+  --color-caution: #d1242f;
+  --color-important: #8250df;
+}
+
+</style>
+<style>
+@media (prefers-color-scheme: dark) {
+  :root {
+    --color-note: #2f81f7;
+    --color-tip: #3fb950;
+    --color-warning: #d29922;
+    --color-severe: #db6d28;
+    --color-caution: #f85149;
+    --color-important: #a371f7;
+  }
+}
+
+</style>
+<style>
+.markdown-alert {
+  padding: 0.5rem 1rem;
+  margin-bottom: 16px;
+  color: inherit;
+  border-left: .25em solid #888;
+}
+
+.markdown-alert>:first-child {
+  margin-top: 0
+}
+
+.markdown-alert>:last-child {
+  margin-bottom: 0
+}
+
+.markdown-alert .markdown-alert-title {
+  display: flex;
+  font-weight: 500;
+  align-items: center;
+  line-height: 1
+}
+
+.markdown-alert .markdown-alert-title .octicon {
+  margin-right: 0.5rem;
+  display: inline-block;
+  overflow: visible !important;
+  vertical-align: text-bottom;
+  fill: currentColor;
+}
+
+.markdown-alert.markdown-alert-note {
+  border-left-color: var(--color-note);
+}
+
+.markdown-alert.markdown-alert-note .markdown-alert-title {
+  color: var(--color-note);
+}
+
+.markdown-alert.markdown-alert-important {
+  border-left-color: var(--color-important);
+}
+
+.markdown-alert.markdown-alert-important .markdown-alert-title {
+  color: var(--color-important);
+}
+
+.markdown-alert.markdown-alert-warning {
+  border-left-color: var(--color-warning);
+}
+
+.markdown-alert.markdown-alert-warning .markdown-alert-title {
+  color: var(--color-warning);
+}
+
+.markdown-alert.markdown-alert-tip {
+  border-left-color: var(--color-tip);
+}
+
+.markdown-alert.markdown-alert-tip .markdown-alert-title {
+  color: var(--color-tip);
+}
+
+.markdown-alert.markdown-alert-caution {
+  border-left-color: var(--color-caution);
+}
+
+.markdown-alert.markdown-alert-caution .markdown-alert-title {
+  color: var(--color-caution);
+}
+
+</style>
+        
+        </head>
+        <body class="vscode-body vscode-light">
+            <h1 id="federated-next-word-predictor">Federated Next-Word Predictor</h1>
+<p>A prototype next-word prediction project built around federated learning. The system trains a shared LSTM language model across multiple synthetic clients while keeping each clients data local.</p>
+<h2 id="what-this-project-does">What this project does</h2>
+<ul>
+<li>Generates per-client text data with distinct conversation styles.</li>
+<li>Builds a shared tokenizer from all client data.</li>
+<li>Trains a next-word prediction model using federated averaging (FedAvg).</li>
+<li>Aggregates client updates into a global model without centralizing raw text.</li>
+<li>Provides a Streamlit UI for federated training and prediction.</li>
+</ul>
+<h2 id="federated-learning-architecture">Federated learning architecture</h2>
+<p>This project simulates federated learning in two connected ways:</p>
+<ol>
+<li>
+<p><strong>Custom local FL loop in <code>main.py</code> and <code>app.py</code></strong></p>
+<ul>
+<li>The server holds a global LSTM model parameter set.</li>
+<li>Each client loads its own local dataset from <code>data/clients/client_{id}.json</code>.</li>
+<li>Clients receive the global model parameters, train locally for a few epochs, and return updated parameters plus training metrics.</li>
+<li>The server performs FedAvg aggregation: each parameter tensor is averaged across clients, weighted by client sample counts.</li>
+<li>After each round, the new global model is evaluated on each client's local test split.</li>
+</ul>
+</li>
+<li>
+<p><strong>Flower-compatible components in <code>server/server.py</code> and <code>client/client.py</code></strong></p>
+<ul>
+<li><code>NextWordClient</code> is implemented as a <code>flwr.client.NumPyClient</code>, with <code>get_parameters</code>, <code>fit</code>, and <code>evaluate</code> methods.</li>
+<li><code>FedAvgStrategy</code> extends <code>flwr.server.strategy.FedAvg</code> and logs average training loss and accuracy across clients.</li>
+<li>Those modules can be used to build a networked federated learning workflow with Flower.</li>
+</ul>
+</li>
+</ol>
+<h2 id="key-project-files">Key project files</h2>
+<ul>
+<li>
+<p><code>main.py</code></p>
+<ul>
+<li>Main entrypoint for end-to-end training.</li>
+<li>Generates synthetic client datasets, builds tokenizer, runs federated rounds, saves the final model.</li>
+</ul>
+</li>
+<li>
+<p><code>app.py</code></p>
+<ul>
+<li>Streamlit frontend with Training and Prediction tabs.</li>
+<li>Allows you to configure rounds, clients, epochs, and dataset source.</li>
+<li>Runs the same federated round-by-round training loop with progress updates.</li>
+</ul>
+</li>
+<li>
+<p><code>client/client.py</code></p>
+<ul>
+<li>Defines client behavior for local training and evaluation.</li>
+<li>Loads only local client data and performs local model updates.</li>
+</ul>
+</li>
+<li>
+<p><code>server/server.py</code></p>
+<ul>
+<li>Custom FedAvg strategy with logging for Flower.</li>
+<li>Aggregates fit and evaluate results across connected clients.</li>
+</ul>
+</li>
+<li>
+<p><code>data/generate_dataset.py</code></p>
+<ul>
+<li>Creates synthetic chat-like data for each client.</li>
+<li>Each client gets a different mixture of styles: casual, professional, social, and tech.</li>
+</ul>
+</li>
+<li>
+<p><code>utils/tokenizer.py</code></p>
+<ul>
+<li>Builds vocabulary and encodes messages into token indices.</li>
+<li>Saves <code>models/tokenizer.json</code> for reuse during prediction.</li>
+</ul>
+</li>
+<li>
+<p><code>model/lstm_model.py</code></p>
+<ul>
+<li>Defines the LSTM architecture used for next-word prediction.</li>
+</ul>
+</li>
+</ul>
+<h2 id="how-federated-learning-works-in-this-project">How federated learning works in this project</h2>
+<ul>
+<li>Each client has its own local dataset, simulating the privacy constraint of federated learning.</li>
+<li>Clients do not share raw text messages with the server.</li>
+<li>Instead, they share only model weight updates after local training.</li>
+<li>The server aggregates those updates using Federated Averaging (FedAvg).</li>
+<li>The aggregated global model is then redistributed to clients for the next round.</li>
+</ul>
+<h3 id="why-this-is-federated-learning">Why this is federated learning</h3>
+<ul>
+<li><strong>Local computation:</strong> each client trains on its own dataset.</li>
+<li><strong>Central aggregation:</strong> the server only aggregates model parameters.</li>
+<li><strong>Data privacy:</strong> raw client messages remain in <code>data/clients/client_{id}.json</code>.</li>
+<li><strong>Non-iid client data:</strong> different clients use different chat styles, which makes the federated learning task more realistic.</li>
+</ul>
+<h2 id="run-the-project">Run the project</h2>
+<h3 id="1-install-dependencies">1. Install dependencies</h3>
+<pre><code class="language-bash">pip install -r requirements.txt
+</code></pre>
+<h3 id="2-run-end-to-end-federated-training">2. Run end-to-end federated training</h3>
+<pre><code class="language-bash">python main.py --clients 5 --rounds 10 --samples 150
+</code></pre>
+<p>Options:</p>
+<ul>
+<li><code>--clients</code>: number of synthetic clients</li>
+<li><code>--rounds</code>: number of federated training rounds</li>
+<li><code>--samples</code>: messages per client</li>
+</ul>
+<h3 id="3-run-the-streamlit-ui">3. Run the Streamlit UI</h3>
+<pre><code class="language-bash">streamlit run app.py
+</code></pre>
+<p>The UI supports:</p>
+<ul>
+<li>generating client datasets</li>
+<li>federated training round-by-round</li>
+<li>predicting the next word with the saved federated model</li>
+</ul>
+<h2 id="output-files">Output files</h2>
+<ul>
+<li>
+<p><code>models/tokenizer.json</code></p>
+<ul>
+<li>shared tokenizer built from all client datasets.</li>
+</ul>
+</li>
+<li>
+<p><code>models/federated_model.pth</code></p>
+<ul>
+<li>final aggregated LSTM model weights after federated training.</li>
+</ul>
+</li>
+</ul>
+<h2 id="notes">Notes</h2>
+<ul>
+<li>The project currently uses a simulated federated learning loop inside <code>main.py</code> and <code>app.py</code>.</li>
+<li><code>server/server.py</code> and <code>client/client.py</code> contain reusable Flower-compatible code for a more distributed setup.</li>
+<li>Synthetic client data is generated in <code>data/clients/</code>, so each client has its own private text corpus.</li>
+</ul>
+<h2 id="project-structure">Project structure</h2>
+<ul>
+<li><code>app.py</code> — Streamlit interface</li>
+<li><code>main.py</code> — federated learning orchestrator</li>
+<li><code>client/</code> — federated client implementation</li>
+<li><code>server/</code> — Flower FedAvg strategy</li>
+<li><code>data/</code> — synthetic dataset generation and dataset loaders</li>
+<li><code>model/</code> — LSTM next-word model</li>
+<li><code>utils/</code> — tokenizer and evaluation utilities</li>
+<li><code>models/</code> — saved tokenizer and trained model weights</li>
+</ul>
+
+            
+            
+        </body>
+        </html>

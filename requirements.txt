@@ -1,0 +1,7 @@
+torch==2.10.0
+flwr==1.27.0
+numpy==2.4.3
+tqdm==4.67.3
+scikit-learn==1.8.0
+streamlit>=1.35.0
+pandas>=2.0.0
